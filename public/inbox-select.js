@@ -26,7 +26,10 @@
     'font-size:14px;cursor:pointer;}',
     '#ib-bulk-delete{background:#d92d20 !important;border-color:#d92d20 !important;',
     'color:#fff !important;font-weight:800;}',
-    '#ib-bulk-delete:disabled{opacity:.45;}'
+    '#ib-bulk-delete:disabled{opacity:.45;}',
+    '#inbox-filter-seg{display:inline-flex;margin-left:8px;border:1px solid var(--line,#e5e7eb);border-radius:10px;overflow:hidden;}',
+    '#inbox-filter-seg button{border:0;background:transparent;color:var(--muted,#6b7280);padding:7px 12px;font-family:inherit;font-size:14px;cursor:pointer;}',
+    '#inbox-filter-seg button.on{background:#6c5ce7;color:#fff;font-weight:700;}'
   ].join('\n');
 
   function injectStyles() {
@@ -110,6 +113,24 @@
     }
   }
 
+  // Unread-only by default, All on tap (Winny, 2026-12-15). The flag
+  // is read by paginateInbox in inbox-images.js.
+  function applyFilter(unreadOnly) {
+    window.__ibUnreadOnly = !!unreadOnly;
+    try { localStorage.setItem('daybook-inbox-filter', unreadOnly ? 'unread' : 'all'); } catch (e) {}
+    var seg = document.getElementById('inbox-filter-seg');
+    if (seg) {
+      seg.children[0].classList.toggle('on', !!unreadOnly);
+      seg.children[1].classList.toggle('on', !unreadOnly);
+    }
+    if (typeof window.inboxPage === 'number') window.inboxPage = 1;
+    if (typeof paginateInbox === 'function') paginateInbox();
+  }
+  function savedFilter() {
+    try { return localStorage.getItem('daybook-inbox-filter') !== 'all'; }
+    catch (e) { return true; }
+  }
+
   function ensureUi() {
     var view = document.getElementById('view-inbox');
     var list = document.getElementById('inbox-list');
@@ -122,6 +143,16 @@
       btn.addEventListener('click', function () { setSelecting(!selecting); });
       var head = view.querySelector('.view-head') || view;
       head.appendChild(btn);
+    }
+    if (!document.getElementById('inbox-filter-seg')) {
+      var seg = document.createElement('span');
+      seg.id = 'inbox-filter-seg';
+      seg.innerHTML = '<button type="button">Unread</button><button type="button">All</button>';
+      seg.children[0].addEventListener('click', function () { applyFilter(true); });
+      seg.children[1].addEventListener('click', function () { applyFilter(false); });
+      var head2 = view.querySelector('.view-head') || view;
+      head2.appendChild(seg);
+      applyFilter(savedFilter());
     }
     if (!document.getElementById('ib-bulk-bar')) {
       var bar = document.createElement('div');
@@ -180,6 +211,7 @@
   }
 
   function init() {
+    window.__ibUnreadOnly = savedFilter();
     injectStyles();
     wrapRow();
     wrapRender();
