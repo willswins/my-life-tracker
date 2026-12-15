@@ -135,6 +135,33 @@
     var n = openCount(state.items);
     var b = document.getElementById('badge-mostimportant');
     if (b) b.textContent = n ? String(n) : '';
+    var tile = document.getElementById('home-mostimportant');
+    if (tile) tile.textContent = String(n);
+  }
+
+  // Home "At a glance": Most Important replaces the Links box
+  // (Winny, 2026-12-15). index.html carries the tile in markup; this
+  // fallback builds it (and removes Links) on older cached shells.
+  function ensureHomeTile() {
+    var stats = document.querySelector('.home-stats');
+    if (!stats) return;
+    if (stats.querySelector('[data-go="mostimportant"]')) return;
+    var links = stats.querySelector('[data-go="links"]');
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'home-stat';
+    b.dataset.go = 'mostimportant';
+    b.setAttribute('aria-label', 'Most Important');
+    b.innerHTML = '<span class="home-stat-num" id="home-mostimportant">0</span>' +
+      '<span class="home-stat-label">Most Important</span>';
+    b.addEventListener('click', function () { window.switchView('mostimportant'); });
+    if (links) {
+      links.insertAdjacentElement('beforebegin', b);
+      links.remove();
+    } else {
+      stats.appendChild(b);
+    }
+    paintBadge();
   }
 
   async function refreshBadge() {
@@ -433,6 +460,7 @@
   function init() {
     injectStyles();
     ensureShell();
+    ensureHomeTile();
     wrapSwitch();
     wrapBadges();
     refreshBadge();
