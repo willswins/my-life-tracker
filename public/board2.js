@@ -26,7 +26,7 @@
     { id: 'waiting', label: 'Waiting on others', color: '#d97706' },
     { id: 'done', label: 'Done', color: '#16a34a' },
   ];
-  var HIDDEN_TAGS = ['luttu', 'mood', 'news', 'longterm'];
+  var HIDDEN_TAGS = ['luttu', 'mood', 'news', 'longterm', 'mostimportant'];
   var TAG_COLORS = { work: '#6c5ce7', personal: '#12a150', eben: '#f59e0b', Irwin: '#0284c7', Santhi: '#db2777' };
   var SIZE_LABELS_LOCAL = { high: 'Big rock', normal: 'Medium', low: 'Small' };
 
