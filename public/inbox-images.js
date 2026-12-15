@@ -896,12 +896,20 @@ function paginateInbox() {
     typeof inboxShowTriaged !== 'undefined' ? inboxShowTriaged : '',
     typeof inboxTagFilter !== 'undefined' ? inboxTagFilter : '',
     typeof inboxSearch !== 'undefined' ? inboxSearch : '',
+    window.__ibUnreadOnly ? 'unread' : 'all',
   ].join('|');
   if (inboxPageSig !== null && sig !== inboxPageSig) inboxPage = 1;
   inboxPageSig = sig;
-  var s = ibPageSlice(rows.length, INBOX_PAGE_SIZE, inboxPage);
+  // Unread-only filter (Winny, 2026-12-15): the selector in
+  // inbox-select.js sets window.__ibUnreadOnly; unread rows carry
+  // .ib-new. Pagination slices the eligible set, not every row.
+  var eligible = window.__ibUnreadOnly
+    ? rows.filter(function (r) { return r.classList.contains('ib-new'); })
+    : rows;
+  var s = ibPageSlice(eligible.length, INBOX_PAGE_SIZE, inboxPage);
   inboxPage = s.page;
-  rows.forEach(function (row, idx) {
+  rows.forEach(function (row) { row.style.display = 'none'; });
+  eligible.forEach(function (row, idx) {
     row.style.display = (idx >= s.start && idx < s.end) ? '' : 'none';
   });
   if (!bar) {
@@ -921,12 +929,14 @@ function paginateInbox() {
     bar.appendChild(next);
     if (list.parentNode) list.parentNode.insertBefore(bar, list.nextSibling);
   }
-  bar.style.display = s.maxPage > 1 ? '' : 'none';
+  bar.style.display = (s.maxPage > 1 || !eligible.length) ? '' : 'none';
   var btns = bar.getElementsByTagName('button');
   if (btns[0]) btns[0].disabled = s.page <= 1;
   if (btns[1]) btns[1].disabled = s.page >= s.maxPage;
   var infoEl = document.getElementById('inbox-pager-info');
-  if (infoEl) infoEl.textContent = 'Page ' + s.page + ' of ' + s.maxPage + ' · Showing ' + (s.start + 1) + '–' + s.end + ' of ' + rows.length;
+  if (infoEl) infoEl.textContent = eligible.length
+    ? 'Page ' + s.page + ' of ' + s.maxPage + ' · Showing ' + (s.start + 1) + '–' + s.end + ' of ' + eligible.length
+    : 'No unread items — switch to All to see everything';
 }
 
 function wrapRenderInbox() {
