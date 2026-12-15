@@ -148,6 +148,7 @@
   // Everything not on the bottom nav, in one sheet (Winny, 2026-10-31).
   // badge = id of the header-menu badge span to mirror, when one exists.
   var MORE_ITEMS = [
+    { view: 'mostimportant', icon: '⭐', label: 'Most Important', badge: 'badge-mostimportant' },
     { view: 'journal', icon: '📓', label: 'Journal' },
     { view: 'links', icon: '🔗', label: 'Links', badge: 'badge-links' },
     { view: 'payments', icon: '💳', label: 'Payments', badge: 'badge-payments' },
