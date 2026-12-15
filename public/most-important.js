@@ -31,6 +31,7 @@
       instructions: d.instructions || '',
       asked_by: d.asked_by || '',
       asked_at: d.asked_at || (card ? card.created_at : '') || '',
+      due_date: d.due_date || '',
       status: d.status === 'done' ? 'done' : 'open',
       completed_at: d.completed_at || '',
       completion_comment: d.completion_comment || ''
@@ -42,6 +43,7 @@
       instructions: item.instructions || '',
       asked_by: item.asked_by || '',
       asked_at: item.asked_at || '',
+      due_date: item.due_date || '',
       status: item.status === 'done' ? 'done' : 'open',
       completed_at: item.completed_at || '',
       completion_comment: item.completion_comment || ''
@@ -54,8 +56,14 @@
     return m ? m[1] + '-' + m[2] + '-' + m[3] : s;
   }
   function sortOpen(items) {
+    // Earliest due date first (no due date last), then oldest ask.
     return items.filter(function (i) { return i.status !== 'done'; })
-      .sort(function (a, b) { return dayKey(a.asked_at) < dayKey(b.asked_at) ? -1 : 1; });
+      .sort(function (a, b) {
+        var da = dayKey(a.due_date) || '9999-12-31';
+        var db = dayKey(b.due_date) || '9999-12-31';
+        if (da !== db) return da < db ? -1 : 1;
+        return dayKey(a.asked_at) < dayKey(b.asked_at) ? -1 : 1;
+      });
   }
   function sortDone(items) {
     return items.filter(function (i) { return i.status === 'done'; })
@@ -98,6 +106,8 @@
     '.mi-instr{white-space:pre-wrap;font-size:14.5px;color:var(--ink);margin-top:6px;line-height:1.45;}',
     '.mi-meta{font-size:12.5px;color:var(--muted);margin-top:8px;}',
     '.mi-meta .mi-asked{font-weight:700;color:var(--mi-accent);}',
+    '.mi-due{font-weight:800;color:var(--ink);background:var(--mi-accent-soft);border-radius:999px;padding:2px 8px;margin-left:8px;white-space:nowrap;}',
+    '.mi-due.overdue{color:#fff;background:#d92d20;}',
     '.mi-donebox{background:var(--mi-accent-soft);border-radius:10px;padding:8px 10px;margin-top:8px;font-size:14px;color:var(--ink);}',
     '.mi-donebox .mi-donewhen{font-weight:700;color:var(--mi-done);}',
     '.mi-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;}',
@@ -181,7 +191,13 @@
     var html = '<div class="mi-row' + (item.status === 'done' ? ' mi-done' : '') + '" data-id="' + esc(item.id) + '">' +
       '<div class="mi-title">⭐ ' + esc(item.title) + '</div>';
     if (item.instructions) html += '<div class="mi-instr">' + esc(item.instructions) + '</div>';
-    html += '<div class="mi-meta"><span class="mi-asked">' + asked + '</span></div>';
+    var due = '';
+    if (item.due_date && item.status !== 'done') {
+      var overdue = dayKey(item.due_date) < todayKey();
+      due = '<span class="mi-due' + (overdue ? ' overdue' : '') + '">Due ' +
+        esc(fmtDay(item.due_date)) + (overdue ? ' · overdue' : '') + '</span>';
+    }
+    html += '<div class="mi-meta"><span class="mi-asked">' + asked + '</span>' + due + '</div>';
     if (item.status === 'done') {
       html += '<div class="mi-donebox"><span class="mi-donewhen">✓ Completed ' +
         esc(fmtDay(item.completed_at)) + '</span>' +
@@ -278,6 +294,7 @@
         '<label>Specific instructions<textarea id="mi-f-instr" rows="4" maxlength="3500" placeholder="Exactly what needs to happen, and how"></textarea></label>' +
         '<label>Asked by<input id="mi-f-by" type="text" maxlength="80" placeholder="Who asked? (e.g. Santhi, Appa, myself)"></label>' +
         '<label>Ask made on<input id="mi-f-when" type="date"></label>' +
+        '<label>Due date (optional)<input id="mi-f-due" type="date"></label>' +
         '<div class="modal-actions">' +
           '<button id="mi-f-delete" class="danger-btn">Delete</button>' +
           '<button id="mi-f-cancel">Cancel</button>' +
@@ -300,6 +317,7 @@
     document.getElementById('mi-f-instr').value = item ? item.instructions : '';
     document.getElementById('mi-f-by').value = item ? item.asked_by : '';
     document.getElementById('mi-f-when').value = item ? dayKey(item.asked_at) : todayKey();
+    document.getElementById('mi-f-due').value = item ? dayKey(item.due_date) : '';
     document.getElementById('mi-f-delete').style.display = item ? '' : 'none';
     document.getElementById('mi-modal').classList.remove('hidden');
     setTimeout(function () { document.getElementById('mi-f-title').focus(); }, 50);
@@ -320,6 +338,7 @@
       instructions: document.getElementById('mi-f-instr').value.trim(),
       asked_by: document.getElementById('mi-f-by').value.trim(),
       asked_at: document.getElementById('mi-f-when').value || todayKey(),
+      due_date: document.getElementById('mi-f-due').value || '',
       status: existing ? existing.status : 'open',
       completed_at: existing ? existing.completed_at : '',
       completion_comment: existing ? existing.completion_comment : ''
