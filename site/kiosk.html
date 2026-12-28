@@ -16,7 +16,24 @@
   main { padding:24px 28px; }
   .hidden { display:none !important; }
   h2 { font-size:36px; margin:18px 0 10px; color:#93c5fd; }
-  .day { margin-bottom:22px; }
+  #cal-wrap { display:flex; gap:24px; align-items:flex-start; }
+  #cal-main { flex:2.2; min-width:0; }
+  #cal-side { flex:1; min-width:300px; background:#16213a; border-radius:18px; padding:20px 24px; }
+  #cal-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; }
+  #cal-title { font-size:44px; font-weight:700; }
+  .cal-nav { font-size:34px; width:76px; height:64px; border:0; border-radius:14px; background:#334155; color:#fff; cursor:pointer; }
+  #cal-grid { display:grid; grid-template-columns:repeat(7,1fr); gap:8px; }
+  .cal-dow { text-align:center; font-size:24px; font-weight:700; color:#94a3b8; padding:6px 0; text-transform:uppercase; letter-spacing:2px; }
+  .cal-cell { background:#1e293b; border:3px solid transparent; border-radius:14px; min-height:118px; padding:8px 10px; cursor:pointer; overflow:hidden; }
+  .cal-cell.other { opacity:.35; }
+  .cal-cell.today { border-color:#fbbf24; }
+  .cal-cell.selected { background:#1d4ed8; }
+  .cal-num { font-size:30px; font-weight:700; line-height:1.1; }
+  .cal-cell.today .cal-num { color:#fbbf24; }
+  .cal-ev { font-size:19px; line-height:1.25; background:#2563eb; border-radius:7px; padding:2px 8px; margin-top:5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .cal-cell.selected .cal-ev { background:#0f172a; }
+  .cal-more { font-size:18px; color:#93c5fd; margin-top:4px; }
+  #cal-side h2 { margin-top:0; }
   .ev { display:flex; gap:20px; align-items:baseline; background:#1e293b; border-radius:14px; padding:16px 22px; margin:8px 0; }
   .ev .time { font-size:30px; font-weight:700; color:#fbbf24; min-width:170px; }
   .ev .title { font-size:32px; }
@@ -45,7 +62,8 @@
   .sum-opts button { font-size:48px; padding:26px 48px; border:0; border-radius:16px; background:#334155; color:#fff; cursor:pointer; }
   #signin { text-align:center; padding-top:12vh; }
   #signin a { display:inline-block; font-size:44px; padding:36px 70px; background:#2563eb; color:#fff; border-radius:20px; text-decoration:none; }
-  @media (orientation:portrait) { #clock{font-size:48px} nav button{font-size:24px;padding:14px 20px} .ev .time{min-width:130px;font-size:26px} .ev .title{font-size:28px} }
+  @media (orientation:portrait) { #clock{font-size:48px} nav button{font-size:24px;padding:14px 20px} .ev .time{min-width:130px;font-size:26px} .ev .title{font-size:28px}
+    #cal-wrap{flex-direction:column} #cal-main,#cal-side{width:100%} .cal-cell{min-height:96px} .cal-ev{font-size:16px} }
 </style>
 </head>
 <body>
@@ -58,7 +76,13 @@
   </nav>
 </header>
 <main>
-  <section id="view-calendar"><div id="cal"></div></section>
+  <section id="view-calendar"><div id="cal-wrap">
+    <div id="cal-main">
+      <div id="cal-head"><button class="cal-nav" id="cal-prev">&#8249;</button><div id="cal-title"></div><button class="cal-nav" id="cal-next">&#8250;</button></div>
+      <div id="cal-grid"></div>
+    </div>
+    <div id="cal-side"></div>
+  </div></section>
   <section id="view-shop" class="hidden">
     <div id="add-row"><input id="add-input" placeholder="Add item…" autocomplete="off"><button id="add-btn">Add</button></div>
     <div id="msg"></div><div id="shop"></div>
@@ -107,38 +131,64 @@ function showSignin(){
   views.forEach(function(x){$('view-'+x).classList.add('hidden');});
   $('signin').classList.remove('hidden');
 }
-// Calendar
+// Calendar — month grid + selected-day panel
 function dayKey(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());}
-function renderCal(reminders){
-  var now=new Date(),start=new Date(now.getFullYear(),now.getMonth(),now.getDate());
-  var days=[],byDay={};
-  for(var i=0;i<8;i++){var d=new Date(start.getTime()+i*864e5);days.push(d);byDay[dayKey(d)]=[];}
-  (reminders||[]).forEach(function(r){
+var calReminders=[],calView=new Date(),calSelected=dayKey(new Date());
+calView=new Date(calView.getFullYear(),calView.getMonth(),1);
+function calEventsByDay(){
+  var byDay={};
+  (calReminders||[]).forEach(function(r){
     if(r.status&&r.status!=='active'&&r.status!=='pending')return;
     var t=r.event_at||r.remind_at;if(!t)return;
-    var d=new Date(t),k=dayKey(d);
-    if(byDay[k])byDay[k].push({d:d,r:r});
+    var d=new Date(t);if(isNaN(d))return;
+    var k=dayKey(d);
+    if(!byDay[k])byDay[k]=[];
+    byDay[k].push({d:d,r:r});
   });
-  var html='';
-  days.forEach(function(d,i){
-    var label=i===0?'Today':(i===1?'Tomorrow':d.toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'}));
-    html+='<div class="day"><h2>'+esc(label)+'</h2>';
-    var evs=byDay[dayKey(d)].sort(function(a,b){return a.d-b.d;});
-    if(!evs.length)html+='<div class="empty">Nothing scheduled</div>';
-    evs.forEach(function(e){
-      var h=e.d.getHours(),ap=h>=12?'PM':'AM';h=h%12||12;
-      var tags=(e.r.tags||(e.r.tag?[e.r.tag]:[])).join(', ');
-      html+='<div class="ev"><div class="time">'+h+':'+pad(e.d.getMinutes())+' '+ap+'</div><div><div class="title">'+esc(e.r.title)+'</div>'+
-        (tags||e.r.recurrence?'<div class="tag">'+esc(tags)+(e.r.recurrence?' · repeats '+esc(e.r.recurrence):'')+'</div>':'')+'</div></div>';
-    });
-    html+='</div>';
-  });
-  $('cal').innerHTML=html;
+  Object.keys(byDay).forEach(function(k){byDay[k].sort(function(a,b){return a.d-b.d;});});
+  return byDay;
 }
+function fmtTime(d){var h=d.getHours(),ap=h>=12?'PM':'AM';h=h%12||12;return h+':'+pad(d.getMinutes())+' '+ap;}
+function renderCal(){
+  var byDay=calEventsByDay();
+  var y=calView.getFullYear(),m=calView.getMonth();
+  $('cal-title').textContent=calView.toLocaleDateString('en-US',{month:'long',year:'numeric'});
+  var first=new Date(y,m,1),start=new Date(y,m,1-first.getDay());
+  var todayK=dayKey(new Date());
+  var html=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(function(d){return '<div class="cal-dow">'+d+'</div>';}).join('');
+  for(var i=0;i<42;i++){
+    var d=new Date(start.getFullYear(),start.getMonth(),start.getDate()+i);
+    var k=dayKey(d),evs=byDay[k]||[];
+    var cls='cal-cell'+(d.getMonth()!==m?' other':'')+(k===todayK?' today':'')+(k===calSelected?' selected':'');
+    html+='<div class="'+cls+'" data-day="'+k+'"><div class="cal-num">'+d.getDate()+'</div>';
+    evs.slice(0,2).forEach(function(e){html+='<div class="cal-ev">'+esc(fmtTime(e.d))+' '+esc(e.r.title)+'</div>';});
+    if(evs.length>2)html+='<div class="cal-more">+'+(evs.length-2)+' more</div>';
+    html+='</div>';
+  }
+  $('cal-grid').innerHTML=html;
+  Array.prototype.forEach.call(document.querySelectorAll('.cal-cell'),function(el){
+    el.onclick=function(){calSelected=el.getAttribute('data-day');renderCal();};
+  });
+  var parts=calSelected.split('-');
+  var sel=new Date(+parts[0],+parts[1]-1,+parts[2]);
+  var label=calSelected===todayK?'Today':sel.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
+  var side='<h2>'+esc(label)+'</h2>';
+  var evs2=byDay[calSelected]||[];
+  if(!evs2.length)side+='<div class="empty">Nothing scheduled</div>';
+  evs2.forEach(function(e){
+    var tags=(e.r.tags||(e.r.tag?[e.r.tag]:[])).join(', ');
+    side+='<div class="ev"><div class="time">'+esc(fmtTime(e.d))+'</div><div><div class="title">'+esc(e.r.title)+'</div>'+
+      (tags||e.r.recurrence?'<div class="tag">'+esc(tags)+(e.r.recurrence?' \u00b7 repeats '+esc(e.r.recurrence):'')+'</div>':'')+'</div></div>';
+  });
+  $('cal-side').innerHTML=side;
+}
+$('cal-prev').onclick=function(){calView=new Date(calView.getFullYear(),calView.getMonth()-1,1);renderCal();};
+$('cal-next').onclick=function(){calView=new Date(calView.getFullYear(),calView.getMonth()+1,1);renderCal();};
 function loadCal(){
   api('GET','/api/app?r=daybook&view=reminders').then(function(r){return r.json();})
-    .then(function(d){renderCal(Array.isArray(d)?d:(d.reminders||d.items||[]));}).catch(function(){});
+    .then(function(d){calReminders=Array.isArray(d)?d:(d.reminders||d.items||[]);renderCal();}).catch(function(){});
 }
+renderCal();
 // Shopping
 var defaultListId=null;
 function renderShop(data){
