@@ -8,10 +8,6 @@
     {
       "source": "/login",
       "destination": "/api/login"
-    },
-    {
-      "source": "/kiosk",
-      "destination": "/api/index?kiosk"
     }
   ]
 }
